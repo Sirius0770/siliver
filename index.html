@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>本地上传并生成二维码</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    #qrcode { width: 256px; height: 256px; border: 1px solid #ddd; margin-top: 10px; }
+    #preview { max-width: 100%; height: auto; display: block; margin-top: 10px; }
+    body { font-family: Arial, sans-serif; padding: 20px; }
+  </style>
+</head>
+<body>
+  <h1>上传视频并生成二维码（本地后端）</h1>
+
+  <input type="file" id="videoInput" accept="video/*" />
+  <button id="uploadBtn" disabled>上传并生成二维码</button>
+
+  <div id="status" style="margin-top:10px;"></div>
+  <div id="qrcode"></div>
+
+  <script>
+    const videoInput = document.getElementById('videoInput');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const status = document.getElementById('status');
+    const qrcodeContainer = document.getElementById('qrcode');
+    let selectedFile = null;
+
+    videoInput.addEventListener('change', (e) => {
+      selectedFile = e.target.files && e.target.files[0];
+      uploadBtn.disabled = !selectedFile;
+      status.textContent = selectedFile ? `Selected: ${selectedFile.name}` : '';
+      // 清空上一次生成的二维码
+      qrcodeContainer.innerHTML = '';
+    });
+
+    async function uploadVideo(file) {
+      const form = new FormData();
+      form.append('video', file);
+
+      status.textContent = '正在上传至本地服务器...';
+      try {
+        const resp = await fetch('http://localhost:3000/upload-video', {
+          method: 'POST',
+          body: form
+        });
+        if (!resp.ok) {
+          throw new Error(`上传失败，状态码: ${resp.status}`);
+        }
+        const data = await resp.json();
+        if (!data.url) throw new Error('返回结果缺少 url');
+        return data.url;
+      } catch (err) {
+        throw err;
+      }
+    }
+
+    uploadBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+      try {
+        const url = await uploadVideo(selectedFile);
+        status.textContent = '上传完成，正在生成二维码...';
+        qrcodeContainer.innerHTML = '';
+        new QRCode(qrcodeContainer, {
+          text: url,
+          width: 256,
+          height: 256
+        });
+        status.textContent = '二维码已生成';
+      } catch (err) {
+        status.textContent = `错误：${err.message}`;
+        console.error(err);
+      }
+    });
+  </script>
+</body>
+</html>
